@@ -7,26 +7,35 @@ namespace Application.Services;
 public class CategoryService
 {
     private readonly ICategoryRepository _categoryRepository;
+    private readonly IProductRepository _productRepository;
 
-    public CategoryService(ICategoryRepository categoryRepository)
+    public CategoryService(ICategoryRepository categoryRepository, IProductRepository productRepository)
     {
         _categoryRepository = categoryRepository;
+        _productRepository = productRepository;
     }
 
+    private static bool IsAdmin(string role) => role == "Admin" || role == "Superadmin";
+
     // Obtener todas las categorías
-    public IEnumerable<CategoryDto> GetAll()
+    public IEnumerable<CategoryDto> GetAll(string role)
     {
         var categories = _categoryRepository.List();
+
+        if (!IsAdmin(role))
+        {
+            categories = categories.Where(c => c.Active).ToList();
+        }
 
         return CategoryDto.Create(categories);
     }
 
     // Obtener una categoría por ID o lanzar excepción si no existe
-    public CategoryDto GetById(int id)
+    public CategoryDto GetById(int id, string role)
     {
         var category = _categoryRepository.GetById(id);
 
-        if (category == null)
+        if (category == null || (!category.Active && !IsAdmin(role)))
         {
             throw new KeyNotFoundException($"No se encontro la categoria con ID {id}.");
         }
@@ -54,6 +63,44 @@ public class CategoryService
         return CategoryDto.Create(category);
     }
 
+    public void Desactivate(int id)
+    {
+        var category = _categoryRepository.GetById(id);
+
+        if (category == null)
+        {
+            throw new KeyNotFoundException($"No se encontro la categoria con ID {id}.");
+        }
+
+        if (!category.Active)
+        {
+            throw new ArgumentException("La categoría ya se encuentra inactiva.");
+        }
+
+        category.Desactivate();
+        _categoryRepository.Update(category);
+        _categoryRepository.SaveChanges();
+    }
+
+    public void Activate(int id)
+    {
+        var category = _categoryRepository.GetById(id);
+
+        if (category == null)
+        {
+            throw new KeyNotFoundException($"No se encontro la categoria con ID {id}.");
+        }
+
+        if (category.Active)
+        {
+            throw new ArgumentException("La categoría ya se encuentra activa.");
+        }
+
+        category.Activate();
+        _categoryRepository.Update(category);
+        _categoryRepository.SaveChanges();
+    }
+
     // Eliminar una categoría
     public void Delete(int id)
     {
@@ -62,6 +109,12 @@ public class CategoryService
         if (category == null)
         {
             throw new KeyNotFoundException($"No se puede eliminar. No existe la categoria con ID {id}.");
+        }
+
+        var productCount = _productRepository.GetByCategoryId(id).Count;
+        if (productCount > 0)
+        {
+            throw new ArgumentException($"No se puede eliminar la categoría '{category.Name}' porque tiene {productCount} producto(s). Desactivala o cambiales la categoría primero.");
         }
 
         _categoryRepository.Delete(category);

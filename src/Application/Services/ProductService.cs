@@ -23,6 +23,13 @@ public class ProductService
         return await _dolarService.GetVentaOficial();
     }
 
+    private static bool IsAdmin(string role) => role == "Admin" || role == "Superadmin";
+
+    private HashSet<int> GetInactiveCategoryIds()
+    {
+        return _categoryRepository.List().Where(c => !c.Active).Select(c => c.Id).ToHashSet();
+    }
+
     // Obtiene la lista completa de productos (filtrando si es cliente/anónimo)
     public async Task<List<ProductDto>> GetAll(string role)
     {
@@ -31,7 +38,8 @@ public class ProductService
         // Si NO es Admin ni Superadmin, mostramos únicamente los activos
         if (role != "Admin" && role != "Superadmin")
         {
-            products = products.Where(p => p.Active).ToList();
+            var inactiveCategoryIds = GetInactiveCategoryIds();
+            products = products.Where(p => p.Active && !inactiveCategoryIds.Contains(p.CategoryId)).ToList();
         }
 
         var dolarVenta = await ObtenerCotizacion();
@@ -49,7 +57,7 @@ public class ProductService
         }
 
         // Si el producto está inactivo y el usuario no es Admin ni Superadmin, simulamos que no existe (404)
-        if (!product.Active && role != "Admin" && role != "Superadmin")
+        if (!IsAdmin(role) && (!product.Active || _categoryRepository.GetById(product.CategoryId)?.Active == false))
         {
             throw new KeyNotFoundException($"No se encontró el producto con ID {id}.");
         }
@@ -62,7 +70,7 @@ public class ProductService
     public async Task<List<ProductDto>> GetByCategoryId(int categoryId, string role)
     {
         var category = _categoryRepository.GetById(categoryId);
-        if (category == null)
+        if (category == null || (!category.Active && !IsAdmin(role)))
         {
             throw new KeyNotFoundException($"No se encontró la categoría con ID {categoryId}.");
         }
@@ -87,6 +95,11 @@ public class ProductService
         if (category == null)
         {
             throw new ArgumentException($"La categoria con ID {request.CategoryId} no existe.");
+        }
+
+        if (!category.Active)
+        {
+            throw new ArgumentException($"La categoría '{category.Name}' está inactiva. Activala para poder asignarle productos.");
         }
 
         var newProduct = new Product(
@@ -166,6 +179,11 @@ public class ProductService
         if (category == null)
         {
             throw new ArgumentException($"La categoria con ID {request.CategoryId} no existe.");
+        }
+
+        if (!category.Active && product.CategoryId != request.CategoryId)
+        {
+            throw new ArgumentException($"La categoría '{category.Name}' está inactiva. Activala para poder asignarle productos.");
         }
 
         product.Update(

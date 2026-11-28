@@ -10,9 +10,11 @@ namespace Application.Services
         private readonly IOrderRepository _orderRepository;
         private readonly IProductRepository _productRepository;
         private readonly IUserRepository _userRepository;
+        private readonly ICategoryRepository _categoryRepository;
 
-        public OrderService(IOrderRepository orderRepository, IProductRepository productRepository, IUserRepository userRepository)
+        public OrderService(IOrderRepository orderRepository, IProductRepository productRepository, IUserRepository userRepository, ICategoryRepository categoryRepository)
         {
+            _categoryRepository = categoryRepository;
             _orderRepository = orderRepository;
             _productRepository = productRepository;
             _userRepository = userRepository;
@@ -81,6 +83,11 @@ namespace Application.Services
                 if (!product.Active)
                 {
                     throw new InvalidOperationException($"El producto con ID {itemRequest.ProductId} no se encuentra activo para la venta.");
+                }
+
+                if (_categoryRepository.GetById(product.CategoryId)?.Active == false)
+                {
+                    throw new InvalidOperationException($"El producto '{product.Name}' no se encuentra disponible para la venta.");
                 }
 
                 // Descontamos stock de forma segura mediante la entidad

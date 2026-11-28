@@ -4,6 +4,7 @@ public class Category
 {
     public int Id { get; private set; }
     public string Name { get; private set; } = string.Empty;
+    public bool Active { get; private set; } = true;
 
     // Propiedad de navegación para EF Core
     public ICollection<Product> Products { get; private set; } = new List<Product>();
@@ -18,6 +19,7 @@ public class Category
             throw new ArgumentException("El nombre de la categoría no puede estar vacío.");
 
         Name = name.Trim();
+        Active = true;
     }
 
     // Método de negocio para modificar el nombre de forma controlada
@@ -27,5 +29,15 @@ public class Category
             throw new ArgumentException("El nombre de la categoría no puede estar vacío.");
 
         Name = newName.Trim();
+    }
+
+    public void Desactivate()
+    {
+        Active = false;
+    }
+
+    public void Activate()
+    {
+        Active = true;
     }
 }
