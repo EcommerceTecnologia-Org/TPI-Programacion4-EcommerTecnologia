@@ -73,6 +73,14 @@ namespace Web.Controllers
             return CreatedAtAction(nameof(GetById), new { id = newOrder.Id }, newOrder); // Retorna un código HTTP 201 Created, incluye la URL del recurso recién creado (usando GetById) y devuelve el objeto order en el body
         }
         
+        [HttpPut("{id}/status")]
+        [Authorize(Roles = "Admin,Superadmin")]
+        public IActionResult ChangeStatus(int id, [FromBody] ChangeOrderStatusRequest request)
+        {
+            var order = _orderService.ChangeStatus(id, request);
+            return Ok(order);
+        }
+
         // Elimina una orden por ID (solo Admin y Superadmin)
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin,Superadmin")]

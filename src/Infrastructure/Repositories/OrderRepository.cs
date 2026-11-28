@@ -17,6 +17,8 @@ public class OrderRepository : Repository<Order>, IOrderRepository
     {
         return _context.Orders
             .Include(o => o.OrderDetails)
+                .ThenInclude(od => od.Product)
+            .OrderByDescending(o => o.Id)
             .ToList();
     }
 
@@ -25,6 +27,7 @@ public class OrderRepository : Repository<Order>, IOrderRepository
     {
         return _context.Orders
             .Include(o => o.OrderDetails)
+                .ThenInclude(od => od.Product)
             .FirstOrDefault(o => o.Id == id);
     }
 }

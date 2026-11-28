@@ -9,11 +9,23 @@ namespace Application.Services
     {
         private readonly IOrderRepository _orderRepository;
         private readonly IProductRepository _productRepository;
+        private readonly IUserRepository _userRepository;
 
-        public OrderService(IOrderRepository orderRepository, IProductRepository productRepository)
+        public OrderService(IOrderRepository orderRepository, IProductRepository productRepository, IUserRepository userRepository)
         {
             _orderRepository = orderRepository;
             _productRepository = productRepository;
+            _userRepository = userRepository;
+        }
+
+        private Dictionary<int, string> GetClientEmails()
+        {
+            return _userRepository.List().ToDictionary(u => u.Id, u => u.Email);
+        }
+
+        private string? GetClientEmail(int clientId)
+        {
+            return _userRepository.GetById(clientId)?.Email;
         }
 
         public List<OrderDto> GetOrdersForUser(int userId, string role)
@@ -31,7 +43,7 @@ namespace Application.Services
                 orders = _orderRepository.GetAllWithDetails().Where(o => o.ClientId == userId).ToList();
             }
 
-            return OrderDto.Create(orders);
+            return OrderDto.Create(orders, GetClientEmails());
         }
 
         public OrderDto GetById(int id, int currentUserId, string role)
@@ -49,7 +61,7 @@ namespace Application.Services
                 throw new ForbiddenAccessException("No tenés permisos para ver esta orden.");
             }
 
-            return OrderDto.Create(order);
+            return OrderDto.Create(order, GetClientEmail(order.ClientId));
         }
 
         public OrderDto Create(int clientId, PostOrderRequest request)
@@ -95,7 +107,29 @@ namespace Application.Services
             // La orden, sus detalles y los stocks descontados de los productos.
             _orderRepository.Add(order);
 
-            return OrderDto.Create(order);
+            return OrderDto.Create(order, GetClientEmail(clientId));
+        }
+
+        public OrderDto ChangeStatus(int id, ChangeOrderStatusRequest request)
+        {
+            var value = request.Status?.Trim() ?? string.Empty;
+
+            if (int.TryParse(value, out _) || !Enum.TryParse<OrderStatus>(value, true, out var status) || !Enum.IsDefined(status))
+            {
+                throw new ArgumentException("Estado inválido. Valores posibles: pending, shipped, delivered, cancelled.");
+            }
+
+            var order = _orderRepository.GetByIdWithDetails(id);
+            if (order == null)
+            {
+                throw new KeyNotFoundException("La orden no fue encontrada.");
+            }
+
+            order.ChangeStatus(status);
+            _orderRepository.Update(order);
+            _orderRepository.SaveChanges();
+
+            return OrderDto.Create(order, GetClientEmail(order.ClientId));
         }
         public void Delete(int id)
         {
