@@ -80,14 +80,5 @@ namespace Web.Controllers
             var order = _orderService.ChangeStatus(id, request);
             return Ok(order);
         }
-
-        // Elimina una orden por ID (solo Admin y Superadmin)
-        [HttpDelete("{id}")]
-        [Authorize(Roles = "Admin,Superadmin")]
-        public IActionResult Delete(int id)
-        {
-            _orderService.Delete(id);
-            return NoContent();
-        }
     }
 }

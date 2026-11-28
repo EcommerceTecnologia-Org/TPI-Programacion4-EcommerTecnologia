@@ -154,14 +154,5 @@ namespace Application.Services
 
             return OrderDto.Create(order, GetClientEmail(order.ClientId));
         }
-        public void Delete(int id)
-        {
-            var order = _orderRepository.GetById(id);
-            if (order == null)
-            {
-                throw new KeyNotFoundException("La orden no fue encontrada");
-            }
-            _orderRepository.Delete(order);
-        }
     }
 }
