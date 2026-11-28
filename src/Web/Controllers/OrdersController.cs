@@ -58,7 +58,7 @@ namespace Web.Controllers
 
         // Crea una nueva orden
         [HttpPost]
-        [Authorize]
+        [Authorize(Roles = "Client")]
         public IActionResult Create([FromBody] PostOrderRequest request)
         {
             // Extraemos y validamos de forma segura el ID del cliente que realiza la orden

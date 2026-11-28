@@ -49,6 +49,13 @@ builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
 // Configuracion JWT
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 
+var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>();
+if (jwtSettings == null || Encoding.UTF8.GetByteCount(jwtSettings.Key ?? string.Empty) < 32)
+{
+    throw new InvalidOperationException(
+        "Falta configurar Jwt:Key (mínimo 32 caracteres). Desde src/Web: dotnet user-secrets set \"Jwt:Key\" \"<clave>\"");
+}
+
 // Servicios de autenticacion 
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 builder.Services.AddScoped<AuthService>();
@@ -60,7 +67,6 @@ builder.Services.AddScoped<UserService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()!;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
