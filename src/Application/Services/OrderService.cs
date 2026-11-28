@@ -1,3 +1,4 @@
+using Application.Exceptions;
 using Application.Models;
 using Domain.Entities;
 using Domain.Interfaces;
@@ -30,11 +31,6 @@ namespace Application.Services
                 orders = _orderRepository.GetAllWithDetails().Where(o => o.ClientId == userId).ToList();
             }
 
-            if (orders == null || !orders.Any())
-            {
-                throw new KeyNotFoundException("No se encontraron órdenes registradas.");
-            }
-
             return OrderDto.Create(orders);
         }
 
@@ -50,7 +46,7 @@ namespace Application.Services
             // Si es un cliente común, validamos que la orden le pertenezca
             if (role != "Admin" && role != "Superadmin" && order.ClientId != currentUserId)
             {
-                throw new UnauthorizedAccessException("No tenés permisos para ver esta orden.");
+                throw new ForbiddenAccessException("No tenés permisos para ver esta orden.");
             }
 
             return OrderDto.Create(order);

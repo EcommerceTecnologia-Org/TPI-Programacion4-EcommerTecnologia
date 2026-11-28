@@ -28,20 +28,10 @@ public class ProductService
     {
         var products = _productRepository.List();
 
-        if (products == null || !products.Any())
-        {
-            throw new KeyNotFoundException("No se encontraron productos registrados.");
-        }
-
         // Si NO es Admin ni Superadmin, mostramos únicamente los activos
         if (role != "Admin" && role != "Superadmin")
         {
             products = products.Where(p => p.Active).ToList();
-        }
-
-        if (products == null || !products.Any())
-        {
-            throw new KeyNotFoundException("No se encontraron productos activos registrados.");
         }
 
         var dolarVenta = await ObtenerCotizacion();
@@ -79,20 +69,10 @@ public class ProductService
 
         var products = _productRepository.GetByCategoryId(categoryId);
 
-        if (products == null || !products.Any())
-        {
-            throw new KeyNotFoundException($"No se encontraron productos registrados para la categoría con ID {categoryId}.");
-        }
-
         // Si no es Admin ni Superadmin, filtramos solo los activos de esa categoría
         if (role != "Admin" && role != "Superadmin")
         {
             products = products.Where(p => p.Active).ToList();
-        }
-
-        if (products == null || !products.Any())
-        {
-            throw new KeyNotFoundException($"No se encontraron productos activos registrados para la categoría con ID {categoryId}.");
         }
 
         var dolarVenta = await ObtenerCotizacion();

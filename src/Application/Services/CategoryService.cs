@@ -18,11 +18,6 @@ public class CategoryService
     {
         var categories = _categoryRepository.List();
 
-        if (categories == null || !categories.Any())
-        {
-            throw new KeyNotFoundException("No se encontraron categorias registradas");
-        }
-
         return CategoryDto.Create(categories);
     }
 

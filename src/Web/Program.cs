@@ -114,6 +114,18 @@ builder.Services.AddSwaggerGen(c =>
 
  builder.Services.AddAuthorization();
 
+const string FrontendCorsPolicy = "AllowFrontend";
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(FrontendCorsPolicy, policy =>
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod());
+});
+
 
 
 var app = builder.Build();
@@ -142,6 +154,8 @@ app.UseSwaggerUI(c =>
 });
 
 
+
+app.UseCors(FrontendCorsPolicy);
 
 app.UseHttpsRedirection();
 app.UseAuthentication();
