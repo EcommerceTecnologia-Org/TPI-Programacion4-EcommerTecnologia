@@ -84,4 +84,14 @@ public class Product
 
         Stock -= quantity;
     }
+
+    public void AddStock(int quantity)
+    {
+        if (quantity <= 0)
+        {
+            throw new ArgumentException("La cantidad a devolver debe ser mayor a cero.");
+        }
+
+        Stock += quantity;
+    }
 }

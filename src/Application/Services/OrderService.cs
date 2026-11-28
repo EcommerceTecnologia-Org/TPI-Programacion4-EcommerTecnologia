@@ -125,6 +125,22 @@ namespace Application.Services
                 throw new KeyNotFoundException("La orden no fue encontrada.");
             }
 
+            var wasCancelled = order.Status == OrderStatus.Cancelled;
+            var isCancelled = status == OrderStatus.Cancelled;
+
+            if (wasCancelled != isCancelled)
+            {
+                foreach (var detail in order.OrderDetails)
+                {
+                    if (detail.Product == null) continue;
+
+                    if (isCancelled)
+                        detail.Product.AddStock(detail.Quantity);
+                    else
+                        detail.Product.SubtractStock(detail.Quantity);
+                }
+            }
+
             order.ChangeStatus(status);
             _orderRepository.Update(order);
             _orderRepository.SaveChanges();
