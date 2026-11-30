@@ -7,6 +7,8 @@ public class OrderDetailDto
     public int Id { get; set; }
     public int OrderId { get; set; }
     public int ProductId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string ProductImage { get; set; } = string.Empty;
     public int Quantity { get; set; }
     public double UnitPrice { get; set; }
 
@@ -18,6 +20,8 @@ public class OrderDetailDto
             Id = detail.Id,
             OrderId = detail.OrderId,
             ProductId = detail.ProductId,
+            ProductName = detail.Product?.Name ?? string.Empty,
+            ProductImage = detail.Product?.Image ?? string.Empty,
             Quantity = detail.Quantity,
             UnitPrice = detail.UnitPrice
         };

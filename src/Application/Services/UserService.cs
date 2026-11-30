@@ -99,11 +99,6 @@ public class UserService
     {
         var users = _userRepository.List();
 
-        if (users == null || !users.Any())
-        {
-            throw new KeyNotFoundException("No se encontraron usuarios registrados.");
-        }
-
         // Delegamos el mapeo de la colección directamente al DTO
         return UserResponseDto.Create(users);
     }

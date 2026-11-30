@@ -59,7 +59,7 @@ public class AuthService
 
         // Validaciones estrictas de seguridad para la contraseña
         var password = request.Password ?? string.Empty;
-        if (password.Length <= 8 || !Regex.IsMatch(password, "[A-Z]") || !Regex.IsMatch(password, "[0-9]"))
+        if (password.Length < 8 || !Regex.IsMatch(password, "[A-Z]") || !Regex.IsMatch(password, "[0-9]"))
         {
             throw new ArgumentException("La contraseña debe tener al menos 8 caracteres, una mayúscula y un número.");
         }

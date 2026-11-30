@@ -49,6 +49,13 @@ builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
 // Configuracion JWT
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 
+var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>();
+if (jwtSettings == null || Encoding.UTF8.GetByteCount(jwtSettings.Key ?? string.Empty) < 32)
+{
+    throw new InvalidOperationException(
+        "Falta configurar Jwt:Key (mínimo 32 caracteres). Desde src/Web: dotnet user-secrets set \"Jwt:Key\" \"<clave>\"");
+}
+
 // Servicios de autenticacion 
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 builder.Services.AddScoped<AuthService>();
@@ -60,7 +67,6 @@ builder.Services.AddScoped<UserService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()!;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -114,6 +120,18 @@ builder.Services.AddSwaggerGen(c =>
 
  builder.Services.AddAuthorization();
 
+const string FrontendCorsPolicy = "AllowFrontend";
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(FrontendCorsPolicy, policy =>
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod());
+});
+
 
 
 var app = builder.Build();
@@ -142,6 +160,8 @@ app.UseSwaggerUI(c =>
 });
 
 
+
+app.UseCors(FrontendCorsPolicy);
 
 app.UseHttpsRedirection();
 app.UseAuthentication();

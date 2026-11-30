@@ -4,7 +4,8 @@ namespace Application.Models;
 
 public record CategoryDto(
     int Id,
-    string Name
+    string Name,
+    bool Active
 )
 {
     // Transforma una entidad de dominio en el DTO de respuesta
@@ -12,7 +13,8 @@ public record CategoryDto(
     {
         return new CategoryDto(
             entity.Id,
-            entity.Name
+            entity.Name,
+            entity.Active
         );
     }
 
