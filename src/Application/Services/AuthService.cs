@@ -1,20 +1,26 @@
 ﻿using System.Text.RegularExpressions;
 using Application.Models;
 using Application.Security;
+using Application.Interfaces;
 using Domain.Entities;
 using Domain.Interfaces;
 
 namespace Application.Services;
-// Maneja la autenticación: login con validación de credenciales y registro de nuevos clientes
+// Maneja la autenticación: login con validación de credenciales, registro y recuperación de contraseña
 public class AuthService
 {
     private readonly IUserRepository _userRepository;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IEmailService _emailService;
 
-    public AuthService(IUserRepository userRepository, IJwtTokenGenerator jwtTokenGenerator)
+    public AuthService(
+        IUserRepository userRepository,
+        IJwtTokenGenerator jwtTokenGenerator,
+        IEmailService emailService)
     {
         _userRepository = userRepository;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _emailService = emailService;
     }
 
     // Valida las credenciales del usuario y genera un token JWT si son correctas
@@ -71,5 +77,20 @@ public class AuthService
         _userRepository.Add(client);
         // Autenticamos automáticamente al usuario recién registrado devolviéndole su token
         return _jwtTokenGenerator.GenerateToken(client);
+    }
+    
+    // Envía la contraseña por correo si el email existe y el usuario está activo
+    public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var user = _userRepository.GetByEmail(email);
+
+        if (user != null && user.Active)
+        {
+            var subject = "Recuperación de contraseña - CellphoneStore";
+            var body = $"Hola,\n\nSolicitaste recuperar tu contraseña en CellphoneStore.\nTu contraseña actual es: {user.Password}\n\nSi no realizaste esta solicitud, ignorá este correo.";
+
+            await _emailService.SendAsync(user.Email, subject, body);
+        }
     }
 }
