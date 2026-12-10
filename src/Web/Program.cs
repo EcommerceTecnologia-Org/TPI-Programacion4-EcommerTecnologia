@@ -1,7 +1,9 @@
 using Microsoft.OpenApi.Models;
 using System.Text;
+using Application.Interfaces;
 using Application.Security;
 using Application.Services;
+using Infrastructure.Email;
 using Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -41,6 +43,10 @@ builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddHttpClient<DolarService>();
+
+// Configuración y servicio de envío de correos (SMTP)
+builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("SmtpSettings"));
+builder.Services.AddScoped<IEmailService, EmailService>();
 
 
 // Registro del middleware para el manejo de excepciones
