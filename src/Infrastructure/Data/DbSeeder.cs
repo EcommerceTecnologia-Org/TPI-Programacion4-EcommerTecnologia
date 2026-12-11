@@ -1,4 +1,5 @@
 using Domain.Entities;
+using Infrastructure.Security;
 using Microsoft.Extensions.Configuration;
 
 namespace Infrastructure.Data;
@@ -19,8 +20,12 @@ public static class DbSeeder
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             return;
 
+        // Hasheamos la contraseña inicial del Superadmin antes de persistirla
+        var passwordHasher = new PasswordHasher();
+        var passwordHash = passwordHasher.Hash(password);
+
         // Usamos el constructor seguro de la entidad (Encapsulamiento POO)
-        var superadmin = new Superadmin(email.Trim().ToLowerInvariant(), password);
+        var superadmin = new Superadmin(email.Trim().ToLowerInvariant(), passwordHash);
 
         context.Superadmins.Add(superadmin);
         context.SaveChanges();
