@@ -34,6 +34,7 @@ builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderDetailRepository, OrderDetailRepository>();
+builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
 
 // Repositorio genérico 
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
