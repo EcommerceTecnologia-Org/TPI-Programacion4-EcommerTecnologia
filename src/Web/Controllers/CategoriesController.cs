@@ -2,6 +2,7 @@ using Application.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 
 namespace Web.Controllers;
@@ -25,7 +26,8 @@ public class CategoriesController : ControllerBase
     [AllowAnonymous]
     public IActionResult GetAll()
     {
-        var categories = _categoryService.GetAll();
+        var role = User.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty;
+        var categories = _categoryService.GetAll(role);
         return Ok(categories);
     }
 
@@ -34,7 +36,8 @@ public class CategoriesController : ControllerBase
     [AllowAnonymous]
     public IActionResult GetById(int id)
     {
-        var category = _categoryService.GetById(id);
+        var role = User.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty;
+        var category = _categoryService.GetById(id, role);
         return Ok(category);
     }
 
@@ -45,6 +48,23 @@ public class CategoriesController : ControllerBase
     {
         var newCategory = _categoryService.Create(request);
         return CreatedAtAction(nameof(GetById), new { id = newCategory.Id }, newCategory);
+    }
+
+    // Baja lógica: oculta la categoría y sus productos de la tienda sin modificar el estado de cada producto
+    [HttpPut("{id}/desactivate")]
+    [Authorize(Roles = "Admin,Superadmin")]
+    public IActionResult Desactivate(int id)
+    {
+        _categoryService.Desactivate(id);
+        return NoContent();
+    }
+
+    [HttpPut("{id}/activate")]
+    [Authorize(Roles = "Admin,Superadmin")]
+    public IActionResult Activate(int id)
+    {
+        _categoryService.Activate(id);
+        return NoContent();
     }
 
     // Elimina una categoría por su ID. Si no existe, el middleware la ataja y responde 404

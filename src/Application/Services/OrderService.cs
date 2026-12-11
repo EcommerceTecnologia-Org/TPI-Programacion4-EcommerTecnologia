@@ -1,3 +1,4 @@
+using Application.Exceptions;
 using Application.Models;
 using Domain.Entities;
 using Domain.Interfaces;
@@ -8,11 +9,25 @@ namespace Application.Services
     {
         private readonly IOrderRepository _orderRepository;
         private readonly IProductRepository _productRepository;
+        private readonly IUserRepository _userRepository;
+        private readonly ICategoryRepository _categoryRepository;
 
-        public OrderService(IOrderRepository orderRepository, IProductRepository productRepository)
+        public OrderService(IOrderRepository orderRepository, IProductRepository productRepository, IUserRepository userRepository, ICategoryRepository categoryRepository)
         {
+            _categoryRepository = categoryRepository;
             _orderRepository = orderRepository;
             _productRepository = productRepository;
+            _userRepository = userRepository;
+        }
+
+        private Dictionary<int, string> GetClientEmails()
+        {
+            return _userRepository.List().ToDictionary(u => u.Id, u => u.Email);
+        }
+
+        private string? GetClientEmail(int clientId)
+        {
+            return _userRepository.GetById(clientId)?.Email;
         }
 
         public List<OrderDto> GetOrdersForUser(int userId, string role)
@@ -30,12 +45,7 @@ namespace Application.Services
                 orders = _orderRepository.GetAllWithDetails().Where(o => o.ClientId == userId).ToList();
             }
 
-            if (orders == null || !orders.Any())
-            {
-                throw new KeyNotFoundException("No se encontraron órdenes registradas.");
-            }
-
-            return OrderDto.Create(orders);
+            return OrderDto.Create(orders, GetClientEmails());
         }
 
         public OrderDto GetById(int id, int currentUserId, string role)
@@ -50,10 +60,10 @@ namespace Application.Services
             // Si es un cliente común, validamos que la orden le pertenezca
             if (role != "Admin" && role != "Superadmin" && order.ClientId != currentUserId)
             {
-                throw new UnauthorizedAccessException("No tenés permisos para ver esta orden.");
+                throw new ForbiddenAccessException("No tenés permisos para ver esta orden.");
             }
 
-            return OrderDto.Create(order);
+            return OrderDto.Create(order, GetClientEmail(order.ClientId));
         }
 
         public OrderDto Create(int clientId, PostOrderRequest request)
@@ -73,6 +83,11 @@ namespace Application.Services
                 if (!product.Active)
                 {
                     throw new InvalidOperationException($"El producto con ID {itemRequest.ProductId} no se encuentra activo para la venta.");
+                }
+
+                if (_categoryRepository.GetById(product.CategoryId)?.Active == false)
+                {
+                    throw new InvalidOperationException($"El producto '{product.Name}' no se encuentra disponible para la venta.");
                 }
 
                 // Descontamos stock de forma segura mediante la entidad
@@ -99,16 +114,45 @@ namespace Application.Services
             // La orden, sus detalles y los stocks descontados de los productos.
             _orderRepository.Add(order);
 
-            return OrderDto.Create(order);
+            return OrderDto.Create(order, GetClientEmail(clientId));
         }
-        public void Delete(int id)
+
+        public OrderDto ChangeStatus(int id, ChangeOrderStatusRequest request)
         {
-            var order = _orderRepository.GetById(id);
+            var value = request.Status?.Trim() ?? string.Empty;
+
+            if (int.TryParse(value, out _) || !Enum.TryParse<OrderStatus>(value, true, out var status) || !Enum.IsDefined(status))
+            {
+                throw new ArgumentException("Estado inválido. Valores posibles: pending, shipped, delivered, cancelled.");
+            }
+
+            var order = _orderRepository.GetByIdWithDetails(id);
             if (order == null)
             {
-                throw new KeyNotFoundException("La orden no fue encontrada");
+                throw new KeyNotFoundException("La orden no fue encontrada.");
             }
-            _orderRepository.Delete(order);
+
+            var wasCancelled = order.Status == OrderStatus.Cancelled;
+            var isCancelled = status == OrderStatus.Cancelled;
+
+            if (wasCancelled != isCancelled)
+            {
+                foreach (var detail in order.OrderDetails)
+                {
+                    if (detail.Product == null) continue;
+
+                    if (isCancelled)
+                        detail.Product.AddStock(detail.Quantity);
+                    else
+                        detail.Product.SubtractStock(detail.Quantity);
+                }
+            }
+
+            order.ChangeStatus(status);
+            _orderRepository.Update(order);
+            _orderRepository.SaveChanges();
+
+            return OrderDto.Create(order, GetClientEmail(order.ClientId));
         }
     }
 }

@@ -34,4 +34,13 @@ public class AuthController : ControllerBase
         var result = _authService.Register(request);
         return Ok(result);
     }
+
+    // Endpoint POST para recuperar contraseña por correo (público)
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
+    {
+        await _authService.ForgotPasswordAsync(request);
+        return Ok(new { message = "Si el correo está registrado, te enviamos un mensaje con la información." });
+    }
 }

@@ -1,3 +1,4 @@
+using Application.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 using System.Text.Json;
@@ -24,9 +25,8 @@ namespace Web.Middlewares
             catch (KeyNotFoundException ex)
             {
                 // Si no se encuentra un recurso , devuelve un error 404
-                _logger.LogError(ex, ex.Message);
-
                 int statusCode = (int)HttpStatusCode.NotFound;
+                _logger.LogWarning("{StatusCode} {Message}", statusCode, ex.Message);
                 context.Response.StatusCode = statusCode;
 
                 ProblemDetails problem = new()
@@ -43,9 +43,8 @@ namespace Web.Middlewares
             catch (ArgumentException ex)
             {
                 // Si los datos enviados son inválidos o fallan las validaciones, devuelve un error 400
-                _logger.LogError(ex, ex.Message);
-
                 int statusCode = (int)HttpStatusCode.BadRequest;
+                _logger.LogWarning("{StatusCode} {Message}", statusCode, ex.Message);
                 context.Response.StatusCode = statusCode;
 
                 ProblemDetails problem = new()
@@ -62,9 +61,8 @@ namespace Web.Middlewares
             catch (UnauthorizedAccessException ex)
             {
                 // Si las credenciales sin invalidas o el usuario no esta autorizado devuelve un error 401
-                _logger.LogError(ex, ex.Message);
-
                 int statusCode = (int)HttpStatusCode.Unauthorized;
+                _logger.LogWarning("{StatusCode} {Message}", statusCode, ex.Message);
                 context.Response.StatusCode = statusCode;
 
                 ProblemDetails problem = new()
@@ -78,13 +76,29 @@ namespace Web.Middlewares
                 context.Response.ContentType = "application/json";
                 await context.Response.WriteAsync(JsonSerializer.Serialize(problem));
             }
-            
+            catch (ForbiddenAccessException ex)
+            {
+                int statusCode = (int)HttpStatusCode.Forbidden;
+                _logger.LogWarning("{StatusCode} {Message}", statusCode, ex.Message);
+                context.Response.StatusCode = statusCode;
+
+                ProblemDetails problem = new()
+                {
+                    Status = statusCode,
+                    Type = "Forbidden",
+                    Title = "Acceso denegado",
+                    Detail = ex.Message
+                };
+
+                context.Response.ContentType = "application/json";
+                await context.Response.WriteAsync(JsonSerializer.Serialize(problem));
+            }
+
             catch (InvalidOperationException ex)
             {
                 // Si ocurre un error de lógica de negocio (como stock insuficiente), devuelve un 400 Bad Request
-                _logger.LogError(ex, ex.Message);
-
                 int statusCode = (int)HttpStatusCode.BadRequest;
+                _logger.LogWarning("{StatusCode} {Message}", statusCode, ex.Message);
                 context.Response.StatusCode = statusCode;
 
                 ProblemDetails problem = new()

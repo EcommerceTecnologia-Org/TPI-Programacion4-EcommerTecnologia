@@ -58,7 +58,7 @@ namespace Web.Controllers
 
         // Crea una nueva orden
         [HttpPost]
-        [Authorize]
+        [Authorize(Roles = "Client")]
         public IActionResult Create([FromBody] PostOrderRequest request)
         {
             // Extraemos y validamos de forma segura el ID del cliente que realiza la orden
@@ -73,13 +73,12 @@ namespace Web.Controllers
             return CreatedAtAction(nameof(GetById), new { id = newOrder.Id }, newOrder); // Retorna un código HTTP 201 Created, incluye la URL del recurso recién creado (usando GetById) y devuelve el objeto order en el body
         }
         
-        // Elimina una orden por ID (solo Admin y Superadmin)
-        [HttpDelete("{id}")]
+        [HttpPut("{id}/status")]
         [Authorize(Roles = "Admin,Superadmin")]
-        public IActionResult Delete(int id)
+        public IActionResult ChangeStatus(int id, [FromBody] ChangeOrderStatusRequest request)
         {
-            _orderService.Delete(id);
-            return NoContent();
+            var order = _orderService.ChangeStatus(id, request);
+            return Ok(order);
         }
     }
 }

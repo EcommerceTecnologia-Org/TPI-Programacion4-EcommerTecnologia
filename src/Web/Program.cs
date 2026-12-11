@@ -1,7 +1,9 @@
 using Microsoft.OpenApi.Models;
 using System.Text;
+using Application.Interfaces;
 using Application.Security;
 using Application.Services;
+using Infrastructure.Email;
 using Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -32,6 +34,7 @@ builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderDetailRepository, OrderDetailRepository>();
+builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
 
 // Repositorio genérico 
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -42,12 +45,23 @@ builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddHttpClient<DolarService>();
 
+// Configuración y servicio de envío de correos (SMTP)
+builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("SmtpSettings"));
+builder.Services.AddScoped<IEmailService, EmailService>();
+
 
 // Registro del middleware para el manejo de excepciones
 builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
 
 // Configuracion JWT
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
+
+var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>();
+if (jwtSettings == null || Encoding.UTF8.GetByteCount(jwtSettings.Key ?? string.Empty) < 32)
+{
+    throw new InvalidOperationException(
+        "Falta configurar Jwt:Key (mínimo 32 caracteres). Desde src/Web: dotnet user-secrets set \"Jwt:Key\" \"<clave>\"");
+}
 
 // Servicios de autenticacion 
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
@@ -60,7 +74,6 @@ builder.Services.AddScoped<UserService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()!;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -114,6 +127,18 @@ builder.Services.AddSwaggerGen(c =>
 
  builder.Services.AddAuthorization();
 
+const string FrontendCorsPolicy = "AllowFrontend";
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(FrontendCorsPolicy, policy =>
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod());
+});
+
 
 
 var app = builder.Build();
@@ -142,6 +167,8 @@ app.UseSwaggerUI(c =>
 });
 
 
+
+app.UseCors(FrontendCorsPolicy);
 
 app.UseHttpsRedirection();
 app.UseAuthentication();

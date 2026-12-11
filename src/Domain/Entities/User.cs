@@ -27,4 +27,13 @@ public abstract class User
     // Métodos para modificar estado de forma controlada 
     public void Desactivate() => Active = false;
     public void Activate() => Active = true;
+
+    // Método público para cambiar la contraseña desde el dominio
+    public void ChangePassword(string newPasswordHash)
+    {
+        if (string.IsNullOrWhiteSpace(newPasswordHash))
+            throw new ArgumentException("La contraseña no puede estar vacía.", nameof(newPasswordHash));
+
+        Password = newPasswordHash;
+    }
 }
