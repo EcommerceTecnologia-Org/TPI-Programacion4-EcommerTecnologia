@@ -64,7 +64,7 @@ public class UserService
         // Verificamos que la contraseña actual ingresada coincida con el hash guardado
         var currentPassword = request.CurrentPassword ?? string.Empty;
         if (string.IsNullOrWhiteSpace(currentPassword) || !_passwordHasher.Verify(currentPassword, user.Password))
-            throw new UnauthorizedAccessException("La contraseña actual es incorrecta.");
+            throw new ArgumentException("La contraseña actual es incorrecta.");
 
         // Validamos el formato de la nueva contraseña en texto plano antes de hashearla
         var newPassword = request.NewPassword ?? string.Empty;
