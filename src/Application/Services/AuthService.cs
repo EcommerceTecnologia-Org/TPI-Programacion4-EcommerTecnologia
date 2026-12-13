@@ -1,4 +1,5 @@
 ﻿using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Application.Models;
 using Application.Security;
@@ -14,17 +15,22 @@ public class AuthService
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
     private readonly IEmailService _emailService;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly FrontendSettings _frontendSettings;
+
+    private static readonly TimeSpan ResetTokenLifetime = TimeSpan.FromMinutes(30);
 
     public AuthService(
         IUserRepository userRepository,
         IJwtTokenGenerator jwtTokenGenerator,
         IEmailService emailService,
-        IPasswordHasher passwordHasher)
+        IPasswordHasher passwordHasher,
+        FrontendSettings frontendSettings)
     {
         _userRepository = userRepository;
         _jwtTokenGenerator = jwtTokenGenerator;
         _emailService = emailService;
         _passwordHasher = passwordHasher;
+        _frontendSettings = frontendSettings;
     }
 
     // Valida las credenciales del usuario y genera un token JWT si son correctas
@@ -83,56 +89,69 @@ public class AuthService
         return _jwtTokenGenerator.GenerateToken(client);
     }
 
-    // Genera una contraseña temporal, la guarda hasheada y la envía por correo si el usuario existe y está activo
+    // Genera un enlace de un solo uso para restablecer la contraseña y lo envía por correo si el usuario existe y está activo
     public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
     {
-        var email = request.Email.Trim().ToLowerInvariant();
+        var email = (request.Email ?? string.Empty).Trim().ToLowerInvariant();
         var user = _userRepository.GetByEmail(email);
 
         if (user != null && user.Active)
         {
-            var temporaryPassword = GenerateTemporaryPassword();
-            var passwordHash = _passwordHasher.Hash(temporaryPassword);
+            var token = Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
 
-            user.ChangePassword(passwordHash);
+            user.SetResetToken(HashToken(token), DateTime.UtcNow.Add(ResetTokenLifetime));
             _userRepository.Update(user);
             _userRepository.SaveChanges();
 
-            var subject = "Contraseña temporal - CellphoneStore";
+            var link = $"{_frontendSettings.BaseUrl.TrimEnd('/')}/reset-password" +
+                $"?email={Uri.EscapeDataString(user.Email)}&token={token}";
+
+            var subject = "Restablecer contraseña - CellphoneStore";
             var body =
                 $"Hola,\n\n" +
-                $"Solicitaste recuperar tu contraseña en CellphoneStore.\n" +
-                $"Tu contraseña temporal es: {temporaryPassword}\n\n" +
-                $"Iniciá sesión con esta clave y te recomendamos cambiarla por una nueva lo antes posible.\n" +
-                $"Si no realizaste esta solicitud, ignorá este correo.";
+                $"Solicitaste restablecer tu contraseña en CellphoneStore.\n" +
+                $"Para elegir una contraseña nueva entrá a este enlace (vence en {ResetTokenLifetime.TotalMinutes} minutos):\n\n" +
+                $"{link}\n\n" +
+                $"Si no realizaste esta solicitud, ignorá este correo. Tu contraseña actual sigue siendo válida.";
 
             await _emailService.SendAsync(user.Email, subject, body);
         }
     }
-    // Genera una contraseña temporal aleatoria segura que cumple con las reglas mínimas de formato (mayúscula, minúscula y número)
-    private static string GenerateTemporaryPassword(int length = 10)
+
+    public void ResetPassword(ResetPasswordRequest request)
     {
-        // Se omiten caracteres ambiguos (como 0, O, 1, l, I) para facilitar su lectura al copiarla desde el correo
-        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-        const string lower = "abcdefghijkmnpqrstuvwxyz";
-        const string digits = "23456789";
-        const string all = upper + lower + digits;
+        var email = (request.Email ?? string.Empty).Trim().ToLowerInvariant();
+        var token = request.Token ?? string.Empty;
+        var user = _userRepository.GetByEmail(email);
 
-        var chars = new char[length];
-        // Garantizamos al menos una mayúscula, una minúscula y un dígito usando un generador criptográficamente seguro
-        chars[0] = upper[RandomNumberGenerator.GetInt32(upper.Length)];
-        chars[1] = lower[RandomNumberGenerator.GetInt32(lower.Length)];
-        chars[2] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
+        if (user == null || !user.Active || !IsValidResetToken(user, token))
+            throw new ArgumentException("El enlace es inválido o expiró. Pedí uno nuevo.");
 
-        // Completamos el resto de la contraseña con caracteres aleatorios del conjunto combinado
-        for (int i = 3; i < length; i++)
-        {
-            chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
-        }
+        var newPassword = request.NewPassword ?? string.Empty;
+        if (newPassword.Length < 8 || !Regex.IsMatch(newPassword, "[A-Z]") || !Regex.IsMatch(newPassword, "[0-9]"))
+            throw new ArgumentException("La nueva contraseña debe tener al menos 8 caracteres, una mayúscula y un número.");
 
-        // Mezclamos los caracteres para que no queden siempre en las primeras posiciones
-        RandomNumberGenerator.Shuffle(chars);
-        // Convertimos el arreglo de caracteres en la contraseña final en texto plano
-        return new string(chars);
+        user.ChangePassword(_passwordHasher.Hash(newPassword));
+        _userRepository.Update(user);
+        _userRepository.SaveChanges();
     }
+
+    private static bool IsValidResetToken(User user, string token)
+    {
+        if (string.IsNullOrEmpty(token) || user.ResetTokenHash == null || user.ResetTokenExpiresAt == null)
+            return false;
+
+        if (user.ResetTokenExpiresAt.Value < DateTime.UtcNow)
+            return false;
+
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(HashToken(token)),
+            Encoding.UTF8.GetBytes(user.ResetTokenHash));
+    }
+
+    private static string HashToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    private static string Base64UrlEncode(byte[] bytes) =>
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

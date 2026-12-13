@@ -1,6 +1,7 @@
 using Microsoft.OpenApi.Models;
 using System.Text;
 using Application.Interfaces;
+using Application.Models;
 using Application.Security;
 using Application.Services;
 using Infrastructure.Email;
@@ -65,6 +66,7 @@ if (jwtSettings == null || Encoding.UTF8.GetByteCount(jwtSettings.Key ?? string.
 
 // Servicios de autenticacion 
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+builder.Services.AddSingleton(builder.Configuration.GetSection("Frontend").Get<FrontendSettings>() ?? new FrontendSettings());
 builder.Services.AddScoped<AuthService>();
 
 // Servicios de usuarios (Cambio de rol)

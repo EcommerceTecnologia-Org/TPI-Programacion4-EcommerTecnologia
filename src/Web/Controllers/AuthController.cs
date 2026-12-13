@@ -43,4 +43,13 @@ public class AuthController : ControllerBase
         await _authService.ForgotPasswordAsync(request);
         return Ok(new { message = "Si el correo está registrado, te enviamos un mensaje con la información." });
     }
+
+    // Endpoint POST para restablecer la contraseña con el enlace recibido por correo (público)
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    public IActionResult ResetPassword([FromBody] ResetPasswordRequest request)
+    {
+        _authService.ResetPassword(request);
+        return Ok(new { message = "Tu contraseña se actualizó correctamente." });
+    }
 }

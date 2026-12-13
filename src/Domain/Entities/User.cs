@@ -6,6 +6,8 @@ public abstract class User
     public string Email { get; protected set; } = string.Empty;
     public string Password { get; protected set; } = string.Empty;
     public bool Active { get; protected set; } = true;
+    public string? ResetTokenHash { get; protected set; }
+    public DateTime? ResetTokenExpiresAt { get; protected set; }
 
     // Constructor protegido requerido por Entity Framework Core y clases hijas
     protected User() { }
@@ -35,5 +37,21 @@ public abstract class User
             throw new ArgumentException("La contraseña no puede estar vacía.", nameof(newPasswordHash));
 
         Password = newPasswordHash;
+        ClearResetToken();
+    }
+
+    public void SetResetToken(string tokenHash, DateTime expiresAt)
+    {
+        if (string.IsNullOrWhiteSpace(tokenHash))
+            throw new ArgumentException("El token no puede estar vacío.", nameof(tokenHash));
+
+        ResetTokenHash = tokenHash;
+        ResetTokenExpiresAt = expiresAt;
+    }
+
+    public void ClearResetToken()
+    {
+        ResetTokenHash = null;
+        ResetTokenExpiresAt = null;
     }
 }
